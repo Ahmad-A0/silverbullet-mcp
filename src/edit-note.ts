@@ -47,7 +47,7 @@ export function prepareEdits(content: string, edits: { oldText: string; newText:
 export function registerEditNote(server: McpServer): void {
     server.registerTool('edit-note', {
         title: 'Edit Note',
-        description: 'Apply exact, case-sensitive edits as one conditional write. All edits match the original note; ambiguous or overlapping matches fail without writing. Use dryRun to preview. Requires a SilverBullet server with ETag/If-Match support (verified on 2.11).',
+        description: 'Apply exact, case-sensitive edits as one conditional write. All edits match the original note; ambiguous or overlapping matches fail without writing. Use dryRun to preview. Requires a SilverBullet server with ETag/If-Match support (verified on 2.11 and 3.0).',
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
         inputSchema: z.object(editInput).strict(),
         outputSchema: {

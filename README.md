@@ -77,7 +77,7 @@ SilverBullet server's legacy `SB_AUTH_TOKEN` environment variable.
 A `404 No space here` from `/.fs` usually means the configured URL points at the
 instance root rather than the space. Compose now respects `SB_API_BASE_URL` from
 `.env`. List/read/create/replace/delete and resource reads have been verified
-against a disposable SilverBullet 2.11.0 multi-space server.
+against disposable SilverBullet 2.11.0 and 3.0.1 multi-space servers.
 
 ## Discovery and caching
 
@@ -120,7 +120,7 @@ repeat the arguments with `dryRun: false` and `expectedRevision` set to the retu
 revision. The tool also uses the revision it reads as an HTTP write precondition,
 so a concurrent change between its read and write fails rather than being lost.
 This requires a SilverBullet server implementing ETag/If-Match semantics (tested
-on 2.11). If no strong ETag is returned, changed edits cannot be applied; previews
+on 2.11 and 3.0). If no strong ETag is returned, changed edits cannot be applied; previews
 still work. Unchanged edits make no write. Diffs are capped at 50,000 characters,
 with `diffTruncated` indicating omitted output. The diff computation has a one-second
 budget; exceeding it rejects the edit before writing.

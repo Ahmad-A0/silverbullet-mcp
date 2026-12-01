@@ -5,10 +5,10 @@ const { execFileSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { startHarness } = require('../helpers/harness.cjs');
 
-test('SilverBullet 2.11: authenticated multi-space CRUD through MCP', { timeout: 120000 }, async t => {
+for (const version of ['2.11.0', '3.0.1']) test(`SilverBullet ${version}: authenticated multi-space CRUD through MCP`, { timeout: 120000 }, async t => {
   const runtime = process.env.CONTAINER_RUNTIME || 'docker';
   const name = `silverbullet-mcp-test-${randomUUID()}`;
-  const image = 'ghcr.io/silverbulletmd/silverbullet:2.11.0-slim';
+  const image = `ghcr.io/silverbulletmd/silverbullet:${version}-slim`;
   execFileSync(runtime, ['run', '-d', '--name', name, '-p', '127.0.0.1::3000', '--tmpfs', '/data:rw', image], { timeout: 90000 });
   t.after(() => execFileSync(runtime, ['rm', '-f', name], { timeout: 15000 }));
   const address = execFileSync(runtime, ['port', name, '3000'], { encoding: 'utf8' }).trim();
