@@ -2,6 +2,7 @@
 
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { MD_ONLY_EDITS } from './config.js';
 import { ListResourcesRequestSchema, McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
 import { listNotesAPI, readNoteAPI, readNoteSnapshotAPI, writeNoteAPI, deleteNoteAPI, SilverBulletAPIError } from './silverbullet-api.js';
 import { getCachedNoteContent } from './cache.js';
@@ -217,12 +218,12 @@ export function configureMcpServerInstance(server: McpServer): void {
         },
         async ({ filename, searchPattern, replaceText, useRegex, caseSensitive, replaceAll }) => {
             try {
-                if (!filename.endsWith('.md')) {
+                if (MD_ONLY_EDITS && !filename.endsWith('.md')) {
                     return {
                         content: [
                             {
                                 type: 'text',
-                                text: 'Filename must end with .md extension',
+                                text: 'Filename must end with .md extension (MD_ONLY_EDITS is enabled)',
                             },
                         ],
                         isError: true,

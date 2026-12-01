@@ -17,6 +17,7 @@ services:
       - SB_AUTH_TOKEN=${SB_AUTH_TOKEN} # For mcp-server to auth with SilverBullet API
       - MCP_TOKEN=${MCP_TOKEN}         # For clients to auth with mcp-server
       - DEBUG_REQUESTS=${DEBUG_REQUESTS}
+      - MD_ONLY_EDITS=${MD_ONLY_EDITS:-false}
       - SB_API_BASE_URL=${SB_API_BASE_URL:-http://silverbullet:3000} # For mcp-server to find SilverBullet
       - PORT=4000
     # No direct volume mount needed for /space if using API exclusively

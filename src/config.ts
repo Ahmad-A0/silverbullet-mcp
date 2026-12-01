@@ -4,6 +4,8 @@ export const PORT = process.env.PORT ? parseInt(process.env.PORT) : 4000;
 export const SB_API_BASE_URL = (process.env.SB_API_BASE_URL || 'http://silverbullet:3000').replace(/\/$/, '');
 export const SB_AUTH_TOKEN = process.env.SB_AUTH_TOKEN;
 export const MCP_TOKEN = process.env.MCP_TOKEN;
+// Opt-in: edit-note and search-replace-note refuse filenames that do not end in .md.
+export const MD_ONLY_EDITS = process.env.MD_ONLY_EDITS === 'true';
 
 export const validateConfiguration = (): void => {
     if (!MCP_TOKEN) {

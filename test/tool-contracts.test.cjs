@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const Ajv = require('ajv');
 const { startHarness } = require('./helpers/harness.cjs');
 
-async function setup(t) {
-  const h = await startHarness(t);
+async function setup(t, env) {
+  const h = await startHarness(t, '', { env });
   const session = await h.initialize();
   const listed = await h.rpc('tools/list', {}, session);
   const ajv = new Ajv({ strict: false });
@@ -184,8 +184,8 @@ test('exact editing preserves BOM, Unicode, line endings, and the missing final 
   assert.equal(h.notes.get('Test.md'), '\uFEFFTitle\r\n  β😀');
 });
 
-test('search-replace-note and edit-note only write .md notes, like create-note and delete-note', async t => {
-  const h = await setup(t);
+test('MD_ONLY_EDITS restricts search-replace-note and edit-note to .md notes, like create-note and delete-note', async t => {
+  const h = await setup(t, { MD_ONLY_EDITS: 'true' });
   for (const filename of ['_plug/x.plug.js', 'Library/std.lua', 'Test.MD.bak']) {
     h.notes.set(filename, 'original');
     await h.call('search-replace-note', { filename, searchPattern: 'original', replaceText: 'changed' }, true);
@@ -193,4 +193,13 @@ test('search-replace-note and edit-note only write .md notes, like create-note a
     assert.equal(h.notes.get(filename), 'original', filename);
   }
   assert.equal(h.requests.filter(r => r.method === 'PUT').length, 0);
+});
+
+test('search-replace-note and edit-note edit non-.md files unless MD_ONLY_EDITS is set', async t => {
+  const h = await setup(t);
+  h.notes.set('Library/std.lua', 'original');
+  await h.call('search-replace-note', { filename: 'Library/std.lua', searchPattern: 'original', replaceText: 'changed' });
+  assert.equal(h.notes.get('Library/std.lua'), 'changed');
+  await h.call('edit-note', { filename: 'Library/std.lua', edits: [{ oldText: 'changed', newText: 'edited' }] });
+  assert.equal(h.notes.get('Library/std.lua'), 'edited');
 });

@@ -95,9 +95,10 @@ the listing cache). Content caching retains at most 256 notes.
 `search-replace-note` always treats replacement text literally, including `$1`,
 `$&`, and `$$`, even when `useRegex` enables regex matching of the search pattern.
 
-The tools that write (`create-note`, `edit-note`, `search-replace-note` and
-`delete-note`) accept only filenames ending in `.md`, so they cannot change plug
-code or other non-note files in the space.
+`create-note` and `delete-note` accept only filenames ending in `.md`. `edit-note`
+and `search-replace-note` edit any existing file by default, including plug code
+and other non-note files in the space. Set `MD_ONLY_EDITS=true` to restrict them
+to `.md` filenames as well.
 
 ## Editing notes and structured tool results
 

@@ -63,7 +63,7 @@ async function startHarness(t, prefix = '', external = {}) {
   const port = await reservePort();
   const child = spawn(process.execPath, [path.join(target, 'dist/server.js')], {
     cwd: target,
-    env: { PATH: process.env.PATH, PORT: String(port), MCP_TOKEN: 'fixture-mcp-token', SB_AUTH_TOKEN: external.token || 'fixture-sb-token', SB_API_BASE_URL: external.url || `http://127.0.0.1:${backend.address().port}${prefix}` },
+    env: { PATH: process.env.PATH, PORT: String(port), MCP_TOKEN: 'fixture-mcp-token', SB_AUTH_TOKEN: external.token || 'fixture-sb-token', SB_API_BASE_URL: external.url || `http://127.0.0.1:${backend.address().port}${prefix}`, ...external.env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let logs = '';
@@ -106,7 +106,7 @@ async function startStdioHarness(t, prefix = '', external = {}) {
   const { notes, requests, controls, url } = await startFixtureBackend(t, prefix);
   const child = spawn(process.execPath, [path.join(target, 'dist/stdio.js')], {
     cwd: target,
-    env: { PATH: process.env.PATH, SB_AUTH_TOKEN: external.token || 'fixture-sb-token', SB_API_BASE_URL: external.url || url },
+    env: { PATH: process.env.PATH, SB_AUTH_TOKEN: external.token || 'fixture-sb-token', SB_API_BASE_URL: external.url || url, ...external.env },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   let logs = '';
