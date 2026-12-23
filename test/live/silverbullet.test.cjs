@@ -41,7 +41,7 @@ for (const version of ['2.11.0', '3.0.1']) test(`SilverBullet ${version}: authen
   await post('/.dashboard/api/admin/users', { username: 'reader', password: randomUUID() }, cookie);
   await post('/.dashboard/api/admin/spaces', { name: 'Other', binding: { prefix: '/other' }, revisions: 'unmanaged', members: { reader: { role: 'read' } } }, cookie);
   const { token: readerToken } = await (await post('/.dashboard/api/admin/users/reader/tokens', { name: 'read-test' }, cookie)).json();
-  const h = await startHarness(t, '', { url: `${base}/work/`, token });
+  const h = await startHarness(t, '', { url: `${base}/work/`, token, env: { UPLOAD_PUBLIC_URL: 'https://notes.example', UPLOAD_SIGNING_KEY: 'k'.repeat(40) } });
   const session = await h.initialize();
   async function tool(name, args) {
     const result = await h.rpc('tools/call', { name, arguments: args }, session);
@@ -85,6 +85,31 @@ for (const version of ['2.11.0', '3.0.1']) test(`SilverBullet ${version}: authen
     filename, edits: [{ oldText: 'different', newText: 'changed' }],
   } }, readerSession);
   assert.equal(editDenied.json.result.isError, true);
+  const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), require('node:crypto').randomBytes(200 * 1024)]);
+  const upload = (await tool('upload-file', { filename: 'Attachments/MCP upload.png', content: png.toString('base64') })).structuredContent;
+  assert.equal(upload.embed, '![[Attachments/MCP upload.png]]');
+  const stored = await fetch(`${base}/work/.fs/${encodeURIComponent('Attachments/MCP upload.png')}`, { headers: { Authorization: `Bearer ${token}`, 'X-Sync-Mode': 'true' } });
+  assert.equal(stored.status, 200);
+  assert.deepEqual(Buffer.from(await stored.arrayBuffer()), png);
+  const again = await h.rpc('tools/call', { name: 'upload-file', arguments: { filename: 'Attachments/MCP upload.png', content: 'eA==' } }, session);
+  assert.equal(again.json.result.isError, true);
+  await tool('upload-file', { filename: 'Attachments/MCP upload.png', content: 'eA==', overwrite: true });
+  const uploadDenied = await reader.rpc('tools/call', { name: 'upload-file', arguments: { filename: 'denied.png', content: 'eA==' } }, readerSession);
+  assert.equal(uploadDenied.json.result.isError, true);
+  await fetch(`${base}/other/.fs/${encodeURIComponent('kept.png')}`, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/png', 'X-Sync-Mode': 'true' }, body: 'png' });
+  const deleteDenied = await reader.rpc('tools/call', { name: 'delete-file', arguments: { filename: 'kept.png' } }, readerSession);
+  assert.equal(deleteDenied.json.result.isError, true);
+  const big = require('node:crypto').randomBytes(3 * 1024 * 1024);
+  const link = (await tool('create-upload-url', { filename: 'Attachments/MCP link.pdf' })).structuredContent;
+  const linked = await fetch(link.uploadUrl.replace('https://notes.example', h.base), { method: 'PUT', body: big });
+  assert.equal(linked.status, 201, await linked.clone().text());
+  const linkStored = await fetch(`${base}/work/.fs/${encodeURIComponent('Attachments/MCP link.pdf')}`, { headers: { Authorization: `Bearer ${token}`, 'X-Sync-Mode': 'true' } });
+  assert.deepEqual(Buffer.from(await linkStored.arrayBuffer()), big);
+  await tool('delete-file', { filename: 'Attachments/MCP link.pdf' });
+  await tool('delete-file', { filename: 'Attachments/MCP upload.png' });
+  assert.equal((await fetch(`${base}/work/.fs/${encodeURIComponent('Attachments/MCP upload.png')}`, { headers: { Authorization: `Bearer ${token}`, 'X-Sync-Mode': 'true' } })).status, 404);
+  const deletedAgain = await h.rpc('tools/call', { name: 'delete-file', arguments: { filename: 'Attachments/MCP upload.png' } }, session);
+  assert.equal(deletedAgain.json.result.isError, true);
   await tool('delete-note', { filename });
   const missing = await h.rpc('tools/call', { name: 'read-note', arguments: { filename } }, session);
   assert.equal(missing.json.result.isError, true);

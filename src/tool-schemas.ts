@@ -23,4 +23,8 @@ export const outputSchemas = {
     replace: { filename: z.string(), replacements: z.number().int(), changed: z.boolean() },
     create: { filename: z.string(), overwrite: z.boolean(), revision: z.string().nullable() },
     delete: { filename: z.string(), deleted: z.literal(true) },
+    upload: { filename: z.string(), size: z.number().int(), contentType: z.string(), overwrite: z.boolean(),
+        revision: z.string().nullable(), embed: z.string() },
+    uploadUrl: { filename: z.string(), uploadUrl: z.string(), method: z.literal('PUT'), expiresAt: z.string(),
+        maxBytes: z.number().int(), curl: z.string(), embed: z.string() },
 };

@@ -18,6 +18,10 @@ services:
       - MCP_TOKEN=${MCP_TOKEN}         # For clients to auth with mcp-server
       - DEBUG_REQUESTS=${DEBUG_REQUESTS}
       - MD_ONLY_EDITS=${MD_ONLY_EDITS:-false}
+      - MAX_UPLOAD_BYTES=${MAX_UPLOAD_BYTES:-10485760}
+      - UPLOAD_PUBLIC_URL=${UPLOAD_PUBLIC_URL:-}
+      - UPLOAD_SIGNING_KEY=${UPLOAD_SIGNING_KEY:-}
+      - UPLOAD_URL_TTL_SECONDS=${UPLOAD_URL_TTL_SECONDS:-300}
       - SB_API_BASE_URL=${SB_API_BASE_URL:-http://silverbullet:3000} # For mcp-server to find SilverBullet
       - PORT=4000
     # No direct volume mount needed for /space if using API exclusively

@@ -100,6 +100,49 @@ and `search-replace-note` edit any existing file by default, including plug code
 and other non-note files in the space. Set `MD_ONLY_EDITS=true` to restrict them
 to `.md` filenames as well.
 
+## Uploading and deleting files
+
+`upload-file` stores a binary file such as an image or PDF in the space. Example
+tool arguments:
+
+```json
+{
+  "filename": "Attachments/diagram.png",
+  "content": "<base64>"
+}
+```
+
+`content` is base64; a `data:<type>;base64,` prefix is accepted. The MIME type is
+derived from the extension unless `contentType` is given. Like `create-note`, it
+refuses to replace an existing file unless `overwrite` is true. The result contains
+an `embed` snippet (`![[Attachments/diagram.png]]`) to insert into a note with
+`edit-note`. `.md` files go through `create-note` instead. `delete-file` removes
+such a file again; notes go through `delete-note`.
+
+Uploads are limited to `MAX_UPLOAD_BYTES` decoded bytes (default 10 MiB); the HTTP
+request body limit grows with it. The whole file travels inside the tool call, so
+in practice the model has to type every base64 character and files of more than a
+few KB fail. Use upload URLs for those.
+
+### Upload URLs
+
+With `UPLOAD_PUBLIC_URL` and `UPLOAD_SIGNING_KEY` set, the HTTP server offers
+`create-upload-url`. It returns a single-use URL under
+`<UPLOAD_PUBLIC_URL>/.mcp-upload/` and a ready `curl -T` command. The client, for
+example a code execution sandbox, sends the raw bytes with an HTTP `PUT`, so they
+never pass through the conversation. The response contains the same `embed`
+snippet as `upload-file`.
+
+- The URL is HMAC-signed, bound to one path and content type, valid for
+  `UPLOAD_URL_TTL_SECONDS` (default 300) and usable once; failed writes leave it
+  usable. Used URLs are tracked in memory, so a restart re-opens unexpired ones.
+- `MAX_UPLOAD_BYTES` applies too. `overwrite` works as in `upload-file`.
+- Only `/.mcp-upload/` needs to be reachable by the uploading client; `/mcp` can
+  stay private. The route needs no MCP token: the signed URL is the credential.
+- The stdio transport has no HTTP listener and never offers the tool.
+- Sandboxed clients usually block outbound requests by default: allow the host of
+  `UPLOAD_PUBLIC_URL` in their network settings.
+
 ## Editing notes and structured tool results
 
 Use `edit-note` for precise edits. Example tool arguments:
@@ -135,7 +178,7 @@ replace-all defaults. It does not provide revision protection; use `edit-note`
 for that. Invalid regexes now return errors instead of falling back to literal
 matching. `search-notes` also accepts `useRegex: false` for literal searches.
 
-All eight tools advertise an `outputSchema` and return `structuredContent` on
+All tools advertise an `outputSchema` and return `structuredContent` on
 success alongside the existing readable text. Tool failures return `isError: true`
 and an explanation; successful output schemas do not describe error results.
 Batch reads and searches include per-note errors when only some reads fail.
