@@ -10,7 +10,7 @@ test('stdio transport keeps stdout protocol-clean and exposes the same tools', a
   const listed = await h.rpc('tools/list');
   const names = listed.result.tools.map(tool => tool.name).sort();
   assert.deepEqual(names, [
-    'create-note', 'delete-note', 'edit-note', 'list-notes',
+    'create-note', 'delete-file', 'delete-note', 'edit-note', 'list-notes',
     'read-multiple-notes', 'read-note', 'search-notes', 'search-replace-note', 'upload-file',
   ]);
   assert.deepEqual(h.stdoutNoise, [], 'stdout is the MCP channel and must stay pure JSON-RPC');

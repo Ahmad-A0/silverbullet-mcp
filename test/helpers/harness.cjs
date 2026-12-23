@@ -35,7 +35,7 @@ async function startFixtureBackend(t, prefix = '') {
       if (controls.sb3) res.setHeader('X-SilverBullet-Revision', revision(body));
       res.end();
     } else if (req.method === 'DELETE') {
-      notes.delete(name); modified++; res.end();
+      notes.delete(name); files.delete(name); modified++; res.end();
     } else if (controls.readStatus) res.writeHead(controls.readStatus).end('Read failed');
     else if (notes.has(name)) {
       if (controls.sb3) {

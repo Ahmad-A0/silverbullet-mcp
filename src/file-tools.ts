@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { MAX_UPLOAD_BYTES } from './config.js';
-import { fileExistsAPI, writeFileAPI } from './silverbullet-api.js';
+import { deleteNoteAPI, fileExistsAPI, writeFileAPI } from './silverbullet-api.js';
 import { outputSchemas } from './tool-schemas.js';
 import { toolResult, toolError } from './tool-results.js';
 
@@ -25,8 +25,8 @@ export function contentTypeFor(filename: string): string {
     return CONTENT_TYPES[extension] ?? 'application/octet-stream';
 }
 
-export function validateUploadPath(filename: string): string | null {
-    if (filename.toLowerCase().endsWith('.md')) return 'Notes (.md) cannot be uploaded; use create-note';
+export function validateFilePath(filename: string, noteTool: string): string | null {
+    if (filename.toLowerCase().endsWith('.md')) return `Notes (.md) are handled by ${noteTool}`;
     if (filename.startsWith('/') || filename.endsWith('/')) return 'Filename must be a relative file path without leading or trailing "/"';
     if (filename.split('/').some(segment => segment === '' || segment === '.' || segment === '..')) {
         return 'Filename must not contain empty, "." or ".." path segments';
@@ -49,7 +49,7 @@ export function decodeBase64(input: string): Buffer {
     return bytes;
 }
 
-export function registerUploadFile(server: McpServer): void {
+export function registerFileTools(server: McpServer): void {
     server.registerTool('upload-file', {
         title: 'Upload File',
         description: 'Upload a binary file such as an image or PDF into the space, supplied as base64. Returns an embed snippet (![[path]]) to insert into a note with edit-note.',
@@ -58,7 +58,7 @@ export function registerUploadFile(server: McpServer): void {
         outputSchema: outputSchemas.upload,
     }, async ({ filename, content, contentType, overwrite }) => {
         try {
-            const invalid = validateUploadPath(filename);
+            const invalid = validateFilePath(filename, 'create-note');
             if (invalid) return toolError(invalid);
             const bytes = decodeBase64(content);
             if (!overwrite && await fileExistsAPI(filename)) {
@@ -71,6 +71,25 @@ export function registerUploadFile(server: McpServer): void {
                 `Uploaded ${filename} (${bytes.length} bytes, ${type}). Embed it in a note with: ${embed}`);
         } catch (error) {
             console.error(`[MCP Tool: upload-file] Error uploading ${filename}:`, error);
+            return toolError(error);
+        }
+    });
+
+    server.registerTool('delete-file', {
+        title: 'Delete File',
+        description: 'Delete a non-note file such as an image or PDF from the space, e.g. one added with upload-file. Notes (.md) go through delete-note.',
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+        inputSchema: { filename: z.string().min(1).describe('Path of the file in the space, including folders and extension (e.g. "Attachments/diagram.png")') },
+        outputSchema: outputSchemas.delete,
+    }, async ({ filename }) => {
+        try {
+            const invalid = validateFilePath(filename, 'delete-note');
+            if (invalid) return toolError(invalid);
+            if (!await fileExistsAPI(filename)) return toolError(`File ${filename} does not exist`);
+            await deleteNoteAPI(filename);
+            return toolResult({ filename, deleted: true as const }, `Deleted file: ${filename}`);
+        } catch (error) {
+            console.error(`[MCP Tool: delete-file] Error deleting ${filename}:`, error);
             return toolError(error);
         }
     });

@@ -242,3 +242,14 @@ test('upload-file rejects notes, unsafe paths, invalid base64 and oversized file
   ]) await h.call('upload-file', args, true);
   assert.equal(h.requests.filter(r => r.method === 'PUT').length, 0);
 });
+
+test('delete-file removes non-note files and rejects notes, unsafe paths and missing files', async t => {
+  const h = await setup(t);
+  await h.call('upload-file', { filename: 'Attachments/old.png', content: Buffer.from('png').toString('base64') });
+  const deleted = (await h.call('delete-file', { filename: 'Attachments/old.png' })).structuredContent;
+  assert.deepEqual(deleted, { filename: 'Attachments/old.png', deleted: true });
+  assert.equal(h.files.has('Attachments/old.png'), false);
+  for (const filename of ['Test.md', '../x.png', '/x.png', 'Attachments/old.png']) await h.call('delete-file', { filename }, true);
+  assert.equal(h.notes.get('Test.md'), 'hello world');
+  assert.equal(h.requests.filter(r => r.method === 'DELETE').length, 1);
+});

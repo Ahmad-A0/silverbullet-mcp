@@ -96,6 +96,13 @@ for (const version of ['2.11.0', '3.0.1']) test(`SilverBullet ${version}: authen
   await tool('upload-file', { filename: 'Attachments/MCP upload.png', content: 'eA==', overwrite: true });
   const uploadDenied = await reader.rpc('tools/call', { name: 'upload-file', arguments: { filename: 'denied.png', content: 'eA==' } }, readerSession);
   assert.equal(uploadDenied.json.result.isError, true);
+  await fetch(`${base}/other/.fs/${encodeURIComponent('kept.png')}`, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/png', 'X-Sync-Mode': 'true' }, body: 'png' });
+  const deleteDenied = await reader.rpc('tools/call', { name: 'delete-file', arguments: { filename: 'kept.png' } }, readerSession);
+  assert.equal(deleteDenied.json.result.isError, true);
+  await tool('delete-file', { filename: 'Attachments/MCP upload.png' });
+  assert.equal((await fetch(`${base}/work/.fs/${encodeURIComponent('Attachments/MCP upload.png')}`, { headers: { Authorization: `Bearer ${token}`, 'X-Sync-Mode': 'true' } })).status, 404);
+  const deletedAgain = await h.rpc('tools/call', { name: 'delete-file', arguments: { filename: 'Attachments/MCP upload.png' } }, session);
+  assert.equal(deletedAgain.json.result.isError, true);
   await tool('delete-note', { filename });
   const missing = await h.rpc('tools/call', { name: 'read-note', arguments: { filename } }, session);
   assert.equal(missing.json.result.isError, true);
