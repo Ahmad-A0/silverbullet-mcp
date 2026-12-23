@@ -116,12 +116,39 @@ export async function readNoteSnapshotAPI(filename: string): Promise<{ content: 
     }
 }
 
+// Existence check without downloading the body, for files of any size.
+export async function fileExistsAPI(filename: string): Promise<boolean> {
+    const url = `${SB_API_BASE_URL}/.fs/${encodeURIComponent(filename)}`;
+    let response: Response;
+    try {
+        response = await fetch(url, { headers: createFetchHeaders() });
+    } catch (error) {
+        handleFetchError(url, error);
+    }
+    if (response!.status === 404) { await response!.body?.cancel(); return false; }
+    if (!response!.ok) await handleResponseError(url, response!, `to check file ${filename}`);
+    await response!.body?.cancel();
+    return true;
+}
+
 export async function writeNoteAPI(filename: string, content: string,
     options: { expectedRevision?: string; createOnly?: boolean } = {}
 ): Promise<string | null> {
+    return putFileAPI(filename, content, 'text/markdown', options, `to write note ${filename}`);
+}
+
+export async function writeFileAPI(filename: string, content: Uint8Array, contentType: string,
+    options: { createOnly?: boolean } = {}
+): Promise<string | null> {
+    return putFileAPI(filename, content, contentType, options, `to upload file ${filename}`);
+}
+
+async function putFileAPI(filename: string, body: string | Uint8Array, contentType: string,
+    options: { expectedRevision?: string; createOnly?: boolean }, context: string
+): Promise<string | null> {
     const url = `${SB_API_BASE_URL}/.fs/${encodeURIComponent(filename)}`;
     const fetchHeaders: HeadersInit = {
-        'Content-Type': 'text/markdown',
+        'Content-Type': contentType,
         'X-Sync-Mode': 'true',
     };
     if (SB_AUTH_TOKEN) {
@@ -135,15 +162,15 @@ export async function writeNoteAPI(filename: string, content: string,
         response = await fetch(url, {
             method: 'PUT',
             headers: fetchHeaders,
-            body: content,
+            body: body as BodyInit,
         });
     } catch (error) {
-        console.error(`[writeNoteAPI] Fetch failed for ${filename}:`, error);
+        console.error(`[putFileAPI] Fetch failed for ${filename}:`, error);
         handleFetchError(url, error);
     }
 
     if (!response!.ok) {
-        await handleResponseError(url, response!, `to write note ${filename}`);
+        await handleResponseError(url, response!, context);
     }
     invalidateListingCache();
     return revisionFrom(response!);

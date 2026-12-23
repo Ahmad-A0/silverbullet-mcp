@@ -15,11 +15,13 @@ import {
 } from './note-utils.js';
 import { URL } from 'node:url';
 import { registerEditNote } from './edit-note.js';
+import { registerUploadFile } from './upload-file.js';
 import { outputSchemas } from './tool-schemas.js';
 import { toolResult } from './tool-results.js';
 
 export function configureMcpServerInstance(server: McpServer): void {
     registerEditNote(server);
+    registerUploadFile(server);
     // Resource: read a single note or list all notes
     server.registerResource(
         'note',

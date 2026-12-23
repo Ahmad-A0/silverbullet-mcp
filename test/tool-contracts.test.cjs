@@ -203,3 +203,42 @@ test('search-replace-note and edit-note edit non-.md files unless MD_ONLY_EDITS 
   await h.call('edit-note', { filename: 'Library/std.lua', edits: [{ oldText: 'changed', newText: 'edited' }] });
   assert.equal(h.notes.get('Library/std.lua'), 'edited');
 });
+
+test('upload-file stores exact bytes, including bodies above the default JSON limit', async t => {
+  const h = await setup(t);
+  const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), require('node:crypto').randomBytes(300 * 1024)]);
+  const uploaded = (await h.call('upload-file', { filename: 'Attachments/shot.png', content: png.toString('base64') })).structuredContent;
+  assert.deepEqual(h.files.get('Attachments/shot.png'), png);
+  assert.equal(uploaded.size, png.length);
+  assert.equal(uploaded.contentType, 'image/png');
+  assert.equal(uploaded.embed, '![[Attachments/shot.png]]');
+  const put = h.requests.find(r => r.method === 'PUT');
+  assert.equal(put.contentType, 'image/png');
+  assert.equal(put.ifNoneMatch, '*');
+  await h.call('upload-file', { filename: 'doc.pdf', content: `data:application/pdf;base64,${Buffer.from('%PDF-1.7').toString('base64')}` });
+  assert.equal(h.files.get('doc.pdf').toString(), '%PDF-1.7');
+  assert.equal(h.requests.filter(r => r.method === 'PUT').at(-1).contentType, 'application/pdf');
+});
+
+test('upload-file refuses overwrite by default and replaces with overwrite=true', async t => {
+  const h = await setup(t);
+  await h.call('upload-file', { filename: 'a.bin', content: Buffer.from('one').toString('base64') });
+  const puts = h.requests.filter(r => r.method === 'PUT').length;
+  await h.call('upload-file', { filename: 'a.bin', content: Buffer.from('two').toString('base64') }, true);
+  assert.equal(h.requests.filter(r => r.method === 'PUT').length, puts);
+  const replaced = (await h.call('upload-file', { filename: 'a.bin', content: Buffer.from('two').toString('base64'), overwrite: true })).structuredContent;
+  assert.equal(h.files.get('a.bin').toString(), 'two');
+  assert.equal(replaced.contentType, 'application/octet-stream');
+});
+
+test('upload-file rejects notes, unsafe paths, invalid base64 and oversized files without writing', async t => {
+  const h = await setup(t, { MAX_UPLOAD_BYTES: '16' });
+  const ok = Buffer.from('x').toString('base64');
+  for (const args of [
+    { filename: 'Note.md', content: ok }, { filename: '/abs.png', content: ok },
+    { filename: 'a/../b.png', content: ok }, { filename: 'a//b.png', content: ok },
+    { filename: 'bad.png', content: 'not base64!' }, { filename: 'empty.png', content: '====' },
+    { filename: 'big.png', content: Buffer.alloc(17).toString('base64') },
+  ]) await h.call('upload-file', args, true);
+  assert.equal(h.requests.filter(r => r.method === 'PUT').length, 0);
+});

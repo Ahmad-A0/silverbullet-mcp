@@ -4,13 +4,13 @@ import { randomUUID } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
-import { PORT, validateConfiguration, logConfiguration, logStartupSuccess } from './config.js';
+import { PORT, JSON_BODY_LIMIT, validateConfiguration, logConfiguration, logStartupSuccess } from './config.js';
 import { mcpAuthMiddleware } from './middleware.js';
 import { configureMcpServerInstance } from './mcp-server.js';
 
 const { version } = require('../package.json') as { version: string };
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: JSON_BODY_LIMIT }));
 interface Session { transport: StreamableHTTPServerTransport; server: McpServer }
 const sessions = new Map<string, Session>();
 

@@ -9,11 +9,12 @@ const target = path.resolve(process.env.TEST_TARGET_DIR || path.join(__dirname, 
 // In-memory SilverBullet HTTP fixture shared by the HTTP and stdio harnesses.
 async function startFixtureBackend(t, prefix = '') {
   const notes = new Map([['Test.md', 'hello world'], ['Folder/Space note.md', 'nested content']]);
+  const files = new Map();
   let modified = 1;
   const requests = [];
   const controls = { etags: true, sb3: false, readStatus: null, beforeWrite: null };
   const backend = createServer(async (req, res) => {
-    requests.push({ method: req.method, url: req.url, ifMatch: req.headers['if-match'], ifNoneMatch: req.headers['if-none-match'] });
+    requests.push({ method: req.method, url: req.url, ifMatch: req.headers['if-match'], ifNoneMatch: req.headers['if-none-match'], contentType: req.headers['content-type'] });
     if (req.headers.authorization !== 'Bearer fixture-sb-token') {
       res.writeHead(401).end(); return;
     }
@@ -25,10 +26,11 @@ async function startFixtureBackend(t, prefix = '') {
     if (!req.url.startsWith(`${prefix}/.fs/`)) { res.writeHead(404).end(); return; }
     const name = decodeURIComponent(req.url.slice(`${prefix}/.fs/`.length));
     if (req.method === 'PUT') {
-      let body = ''; for await (const chunk of req) body += chunk;
+      const chunks = []; for await (const chunk of req) chunks.push(chunk);
+      const raw = Buffer.concat(chunks); const body = raw.toString('utf8');
       controls.beforeWrite?.(name, notes);
       if ((req.headers['if-match'] && (!notes.has(name) || req.headers['if-match'] !== revision(notes.get(name)))) || (req.headers['if-none-match'] === '*' && notes.has(name))) { res.writeHead(412).end('Precondition Failed'); return; }
-      notes.set(name, body); modified++;
+      notes.set(name, body); files.set(name, raw); modified++;
       if (controls.etags || controls.sb3) res.setHeader('ETag', revision(body));
       if (controls.sb3) res.setHeader('X-SilverBullet-Revision', revision(body));
       res.end();
@@ -47,7 +49,7 @@ async function startFixtureBackend(t, prefix = '') {
   });
   await new Promise(resolve => backend.listen(0, '127.0.0.1', resolve));
   t.after(() => { backend.closeAllConnections(); backend.close(); });
-  return { notes, requests, controls, backend, url: `http://127.0.0.1:${backend.address().port}${prefix}` };
+  return { notes, files, requests, controls, backend, url: `http://127.0.0.1:${backend.address().port}${prefix}` };
 }
 
 async function reservePort() {
@@ -59,7 +61,7 @@ async function reservePort() {
 }
 
 async function startHarness(t, prefix = '', external = {}) {
-  const { notes, requests, controls, backend } = await startFixtureBackend(t, prefix);
+  const { notes, files, requests, controls, backend } = await startFixtureBackend(t, prefix);
   const port = await reservePort();
   const child = spawn(process.execPath, [path.join(target, 'dist/server.js')], {
     cwd: target,
@@ -98,7 +100,7 @@ async function startHarness(t, prefix = '', external = {}) {
     if (result.status !== 200 || !result.session) throw new Error(result.body);
     return result.session;
   }
-  return { notes, requests, rpc, initialize, base, child, controls };
+  return { notes, files, requests, rpc, initialize, base, child, controls };
 }
 
 // stdio harness: spawns dist/stdio.js and speaks newline-delimited JSON-RPC.

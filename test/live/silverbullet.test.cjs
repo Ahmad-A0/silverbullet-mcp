@@ -85,6 +85,17 @@ for (const version of ['2.11.0', '3.0.1']) test(`SilverBullet ${version}: authen
     filename, edits: [{ oldText: 'different', newText: 'changed' }],
   } }, readerSession);
   assert.equal(editDenied.json.result.isError, true);
+  const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), require('node:crypto').randomBytes(200 * 1024)]);
+  const upload = (await tool('upload-file', { filename: 'Attachments/MCP upload.png', content: png.toString('base64') })).structuredContent;
+  assert.equal(upload.embed, '![[Attachments/MCP upload.png]]');
+  const stored = await fetch(`${base}/work/.fs/${encodeURIComponent('Attachments/MCP upload.png')}`, { headers: { Authorization: `Bearer ${token}`, 'X-Sync-Mode': 'true' } });
+  assert.equal(stored.status, 200);
+  assert.deepEqual(Buffer.from(await stored.arrayBuffer()), png);
+  const again = await h.rpc('tools/call', { name: 'upload-file', arguments: { filename: 'Attachments/MCP upload.png', content: 'eA==' } }, session);
+  assert.equal(again.json.result.isError, true);
+  await tool('upload-file', { filename: 'Attachments/MCP upload.png', content: 'eA==', overwrite: true });
+  const uploadDenied = await reader.rpc('tools/call', { name: 'upload-file', arguments: { filename: 'denied.png', content: 'eA==' } }, readerSession);
+  assert.equal(uploadDenied.json.result.isError, true);
   await tool('delete-note', { filename });
   const missing = await h.rpc('tools/call', { name: 'read-note', arguments: { filename } }, session);
   assert.equal(missing.json.result.isError, true);
