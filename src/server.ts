@@ -7,9 +7,12 @@ import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import { PORT, JSON_BODY_LIMIT, validateConfiguration, logConfiguration, logStartupSuccess } from './config.js';
 import { mcpAuthMiddleware } from './middleware.js';
 import { configureMcpServerInstance } from './mcp-server.js';
+import { registerUploadRoute, uploadLinksEnabled } from './upload-links.js';
 
 const { version } = require('../package.json') as { version: string };
 const app = express();
+// Before the JSON parser: upload bodies are raw bytes of any content type.
+registerUploadRoute(app);
 app.use(express.json({ limit: JSON_BODY_LIMIT }));
 interface Session { transport: StreamableHTTPServerTransport; server: McpServer }
 const sessions = new Map<string, Session>();
@@ -33,7 +36,7 @@ function createSession(): Session {
         sessionIdGenerator: randomUUID,
         onsessioninitialized: id => { sessions.set(id, { server, transport }); },
     });
-    configureMcpServerInstance(server);
+    configureMcpServerInstance(server, { uploadLinks: uploadLinksEnabled() });
     // Protocol owns transport.onclose. Its public hook runs after protocol cleanup.
     server.server.onclose = () => {
         if (transport.sessionId) sessions.delete(transport.sessionId);

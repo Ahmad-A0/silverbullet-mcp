@@ -16,12 +16,15 @@ import {
 import { URL } from 'node:url';
 import { registerEditNote } from './edit-note.js';
 import { registerFileTools } from './file-tools.js';
+import { registerCreateUploadUrl } from './upload-links.js';
 import { outputSchemas } from './tool-schemas.js';
 import { toolResult } from './tool-results.js';
 
-export function configureMcpServerInstance(server: McpServer): void {
+// uploadLinks: only the HTTP server serves the upload route the URLs point to.
+export function configureMcpServerInstance(server: McpServer, options: { uploadLinks?: boolean } = {}): void {
     registerEditNote(server);
     registerFileTools(server);
+    if (options.uploadLinks) registerCreateUploadUrl(server);
     // Resource: read a single note or list all notes
     server.registerResource(
         'note',

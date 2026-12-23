@@ -52,7 +52,7 @@ export function decodeBase64(input: string): Buffer {
 export function registerFileTools(server: McpServer): void {
     server.registerTool('upload-file', {
         title: 'Upload File',
-        description: 'Upload a binary file such as an image or PDF into the space, supplied as base64. Returns an embed snippet (![[path]]) to insert into a note with edit-note.',
+        description: 'Upload a small binary file such as an image or PDF into the space, supplied as base64. The whole file has to be written into the tool call, so for anything but tiny files use create-upload-url if it is available. Returns an embed snippet (![[path]]) to insert into a note with edit-note.',
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
         inputSchema: uploadInput,
         outputSchema: outputSchemas.upload,
